@@ -14,6 +14,12 @@ A React Native application prototype for creating images from text prompts using
 
 The portfolio demo displays a fixed illustrative sample image, regardless of the prompt. It does not perform live AI generation, and requires no API key. This limitation is labeled in the interface.
 
+## Screenshots
+
+Captured from the running offline web demo.
+
+<img src="screenshots/prompt.png" width="220" alt="Prompt screen"> <img src="screenshots/preview.png" width="220" alt="Static image preview">
+
 ## Stack
 
 React Native 0.71, React 18, Expo SDK 48 and JavaScript.
