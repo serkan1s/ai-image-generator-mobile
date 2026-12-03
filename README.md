@@ -1,16 +1,34 @@
 # AI Image Generator — Mobile
 
-A historical React Native and Expo prototype for generating images from text prompts through a separate Express API.
+A React Native application prototype for creating images from text prompts using a separate OpenAI-powered Express API.
 
 ## Features
 
-- Text prompt input, generation button and loading indicator.
-- Displays the image URL returned by the backend.
+- Text prompt input and image generation request.
+- Loading indicator and image preview.
+- Configurable API endpoint and basic error feedback.
+
+## Demo
+
+[Open the web demo](https://serkan1s.github.io/ai-image-generator-mobile/) (available after successful Pages deployment).
+
+The portfolio demo displays a fixed illustrative sample image, regardless of the prompt. It does not perform live AI generation, and requires no API key. This limitation is labeled in the interface.
 
 ## Stack
 
 React Native 0.71, React 18, Expo SDK 48 and JavaScript.
 
-## Archive status
+## Local development
 
-This is an early prototype retained for historical reference. It uses a hardcoded localhost API address and has no live demo. The original source and Git history are preserved. No current build or runtime compatibility was verified.
+Use a compatible legacy Expo environment:
+
+```sh
+npm ci --legacy-peer-deps
+npm start
+```
+
+To connect the original API integration, set `expo.extra.apiUrl` in `app.json` to a reachable backend address. See [AI Image Generator Server](https://github.com/serkan1s/ai-image-generator-server). Do not embed API credentials in the client. Current API and native-device compatibility have not been verified.
+
+## History
+
+The original Git history is preserved. The offline demonstration mode, portfolio documentation and deployment automation were added later.
