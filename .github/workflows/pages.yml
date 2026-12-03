@@ -1,0 +1,118 @@
+name: Image generator portfolio demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+      - 'screenshots/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-image-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --legacy-peer-deps --no-audit --no-fund react-dom@18.2.0 react-native-web@0.18.10 @expo/webpack-config@18.0.1
+      - run: npx expo export:web
+        env:
+          CI: '1'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web-build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-generator-web
+          path: web-build
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+
+  screenshots:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-generator-web
+          path: web-build
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/image-browser" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/image-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test preview flow and capture screenshots
+        run: |
+          mkdir -p screenshots
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory web-build >/tmp/image-server.log 2>&1 &
+          node <<'NODE'
+          const { chromium } = require(process.env.RUNNER_TEMP + '/image-browser/node_modules/playwright');
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            try {
+              const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+              await page.goto('http://127.0.0.1:4173/');
+              const input = page.getByPlaceholder('Oluşturmak istediğini yaz!');
+              await input.waitFor();
+              await page.screenshot({ path: 'screenshots/prompt.png' });
+              await input.fill('Dağlar ve göl');
+              await page.getByText('Oluştur', { exact: true }).click();
+              await page.waitForFunction(() => [...document.images].some(img => img.src.startsWith('data:image/png') && img.complete && img.naturalWidth > 0) || [...document.querySelectorAll('[style]')].some(el => el.style.backgroundImage.includes('data:image/png')));
+              await page.screenshot({ path: 'screenshots/preview.png' });
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-generator-screenshots
+          path: screenshots
+      - name: Add real screenshots to README
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("README.md")
+          text = p.read_text()
+          if "## Screenshots" not in text:
+              section = '## Screenshots\n\nCaptured from the running offline web demo.\n\n<img src="screenshots/prompt.png" width="220" alt="Prompt screen"> <img src="screenshots/preview.png" width="220" alt="Static image preview">\n\n'
+              p.write_text(text.replace("## Stack", section + "## Stack"))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md screenshots/
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: add verified image generator demo screenshots"
+            git push origin HEAD:main
+          fi
