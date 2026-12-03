@@ -1,29 +1,42 @@
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, View, StyleSheet, Image, TextInput, TouchableOpacity, Dimensions, Text } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, View, StyleSheet, Image, TextInput, TouchableOpacity, useWindowDimensions, Text } from 'react-native';
+
+import demoImage from './demoImage';
+import appConfig from './app.json';
+const apiUrl = appConfig.expo.extra?.apiUrl;
+const demoMode = !apiUrl;
 
 export default function App() {
   const [url, setUrl] = useState(null)
   const [loading, setLoading] = useState(false)
-  const { width } = Dimensions.get('window');
-  const imageSize = { width: width - 40, height: width - 40 };
+  const { width, height } = useWindowDimensions();
+  const size = Math.min(width - 40, height * 0.5, 400);
+  const imageSize = { width: size, height: size };
   const [inputValue, setInputValue] = useState("");
+  const [error, setError] = useState("");
   const handleCreate = () => {
+    if (!inputValue.trim()) return;
+    setError("");
     setLoading(true)
     setUrl(null)
-    console.log(inputValue);
-    fetch("http://localhost:3001/create-image", {
+    if (demoMode) {
+      setTimeout(() => { setUrl(demoImage); setLoading(false); }, 350);
+      return;
+    }
+    fetch(apiUrl.replace(/\/$/, "") + "/create-image", {
       method: "post",
       headers: {
         "Content-type": "application/json",
       },
       body: JSON.stringify({ inputValue })
     })
-      .then(res => res.json())
+      .then(res => { if (!res.ok) throw new Error('Request failed'); return res.json(); })
       .then(res => {
         setUrl(res[0])
       })
       .catch(error => {
-        setUrl(null)
+        setUrl(null);
+        setError('Görsel oluşturulamadı. Tekrar deneyin.');
       })
       .finally(() => {
         setLoading(false)
@@ -31,6 +44,8 @@ export default function App() {
   }
   return (
     <View style={styles.container}>
+      {demoMode && <Text style={{textAlign: "center", color: "#555", marginBottom: 12}}>Demo — sabit örnek görsel, canlı AI üretimi yok.</Text>}
+      {!!error && <Text>{error}</Text>}
       <View style={[styles.imageContainer, imageSize]}>
         {loading && (
           <ActivityIndicator size="large" color={"#336699"} />
@@ -45,7 +60,7 @@ export default function App() {
         value={inputValue}
         placeholder="Oluşturmak istediğini yaz!" 
       />
-      <TouchableOpacity disabled={loading} style={[styles.button, loading && { opacity: .5 }]} onPress={() => handleCreate()}>
+      <TouchableOpacity disabled={loading || !inputValue.trim()} style={[styles.button, loading && { opacity: .5 }]} onPress={() => handleCreate()}>
         <Text style={styles.buttonText}>Oluştur</Text>
       </TouchableOpacity>
     </View>
